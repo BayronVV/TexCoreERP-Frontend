@@ -74,7 +74,7 @@ Abre http://localhost:5173.
 | `npm run build`   | Genera la versión de producción en `dist/`. |
 | `npm run preview` | Sirve `dist/` para probar el build. |
 | `npm run lint`    | Revisa `src/` con oxlint (sin errores bloqueantes; avisos heredados de `react/set-state-in-effect`). |
-| `npm test`        | Pruebas de la lógica pura y contratos UI con el ejecutor de Node (`node --test`): 267 pruebas, sin navegador ni backend. |
+| `npm test`        | Pruebas de la lógica pura y contratos UI con el ejecutor de Node (`node --test`): 278 pruebas, sin navegador ni backend. |
 
 ## Permisos en el frontend (HU 1.4)
 
@@ -121,16 +121,18 @@ contraseña cambió, se cierra la sesión y vuelve al login.
 | `/produccion/monitor` | `produccion.ver` | Monitor de estado: tablero Kanban de lotes con arrastrar y soltar |
 | `/produccion/recursos` | `produccion.ver` | Catálogo de operarios y máquinas |
 | `/produccion/liquidacion` | `produccion.ver` | Liquidación de órdenes y tarifas de mano de obra por minuto |
-| `/calidad/inspecciones` | `calidad.ver` | Inspecciones: lotes por inspeccionar, formulario de aptas y marras por defecto con suma en vivo, historial y detalle (registrar exige `calidad.gestionar`) |
+| `/produccion/reprocesos` | `produccion.ver` | Reproceso de marras (HU 6.4): corregibles por reprocesar, envío por talla (un intento) y cierre con las reparadas, que vuelven a primera (enviar y cerrar exige `produccion.gestionar`) |
+| `/calidad/inspecciones` | `calidad.ver` | Inspecciones: lotes por inspeccionar, formulario de aptas y marras por defecto con suma en vivo, historial y detalle con la valoración (costo por apta y precio de remate) y la anulación con motivo de una inspección mal digitada (registrar y anular exige `calidad.gestionar`) |
 | `/calidad/defectos` | `calidad.ver` | Catálogo de defectos corregibles e incorregibles (crear, editar y desactivar exige `calidad.gestionar`) |
 | `/producto-terminado/ingreso` | `producto_terminado.ver` | Ingreso: inspecciones por ingresar, formulario con matriz talla × color, suma en vivo y confirmación, historial y detalle (ingresar exige `producto_terminado.gestionar`) |
 | `/producto-terminado/existencias` | `producto_terminado.ver` | Existencias: matriz referencia × color × talla, con las celdas en cero resaltadas |
+| `/producto-terminado/liquidacion` | `producto_terminado.ver` | Liquidación de marras (HU 6.4): marras por ingresar repartidas por talla, existencias a precio de remate y su libro (ingresar exige `producto_terminado.gestionar`) |
 | `/producto-terminado/ajuste` | `producto_terminado.ver` | Ajuste manual: conteo físico contra el sistema con motivo (ajustar exige `producto_terminado.ajustar`) e historial |
 | `/producto-terminado/movimientos` | `producto_terminado.ver` | Movimientos: libro de solo lectura con saldo antes y después |
 | `/lavanderia/remisiones` | `lavanderia.ver` | Remisión a lavado: lotes, proveedor y receta, guía de remisión e historial |
 | `/lavanderia/recepcion` | `lavanderia.ver` | Recepción de lavandería: cotejo de lo enviado y lo recibido, mermas, daños y pérdidas |
 | `/ventas/panel` | `ventas.ver` | Resumen del día y últimas facturas |
-| `/ventas/nueva` | `ventas.gestionar` | Nueva venta (punto de venta): cliente, matriz talla × color, descuentos y totales |
+| `/ventas/nueva` | `ventas.gestionar` | Nueva venta (punto de venta): cliente, matriz talla × color, descuentos y totales; marras de liquidación a precio de remate (HU 6.4) |
 | `/ventas/cartera` | `ventas.ver` | Gestión de cartera paginada: por cobrar, pagadas y devueltas (`confirmar pago` exige `ventas.conciliar`; saldo de caja solo con `ventas.conciliar`) |
 | `/ventas/facturas` | `ventas.ver` | Facturas POS internas: filtros combinables, paginación, detalle, PDF y anulación (`ventas.anular`) |
 | `/ventas/clientes` | `ventas.ver` | Clientes (crear y modificar exige `ventas.gestionar`) |
@@ -156,9 +158,10 @@ La lógica que no necesita React vive en módulos `.js` con pruebas, para probar
 | `Production/resources.js` | Validación y cuerpo de operarios y máquinas, etiquetas y avisos de ocupación |
 | `Production/costSettlement.js` | Lectura del resultado de `/costos/` y estado de la liquidación (completa o parcial) |
 | `Quality/quality.js` | Desglose de marras, suma de aptas + marras contra lo recibido, validaciones y cuerpos de la inspección y del defecto |
+| `Finished/marras.js` | Liquidación y reproceso de marras (HU 6.4): reparto por talla contra las marras, límites del reproceso (corregibles, stock, un intento), cierre y su resumen |
 | `Finished/finished.js` | Matriz de variantes por talla y color, suma del reparto contra las aptas, validaciones, cuerpo y confirmación del ingreso y del ajuste manual, diferencia contra lo planificado e ingresos recientes del inicio |
 | `Laundry/laundryReception.js` | Cotejo de cantidades por lote (conforme, merma, dañado), valoración de pérdidas y totales de la recepción |
-| `Sales/sales.js` | Montos de línea con IVA y descuento (igual que el servidor), carrito, validaciones, cuerpo de la venta, resumen de cartera y filtros |
+| `Sales/sales.js` | Montos de línea con IVA y descuento (igual que el servidor), carrito, validaciones, cuerpo de la venta (con líneas de remate de marras), resumen de cartera y filtros |
 | `Shipping/shipping.js` | Semáforo y urgencia de guías, validación de notas y estados, cuerpo de la guía y de la relación de despacho, cuota de rastreo |
 | `Reports/reports.js` | Filtros del tablero, filas por pestaña y matriz de exportación a CSV y Excel |
 | `Purchasing/purchasing.js` | Estados y acciones de la orden de compra, filas de la recepción y sus validaciones |

@@ -20,6 +20,8 @@ import EntryPage from './components/Finished/EntryPage'
 import StockPage from './components/Finished/StockPage'
 import MovementsPage from './components/Finished/MovementsPage'
 import AdjustmentPage from './components/Finished/AdjustmentPage'
+import LiquidationPage from './components/Finished/LiquidationPage'
+import ReworkPage from './components/Production/ReworkPage'
 import SalesPanel from './components/Sales/SalesPanel'
 import SalePage from './components/Sales/SalePage'
 import CarteraPage from './components/Sales/CarteraPage'
@@ -124,6 +126,14 @@ function App() {
             }
           />
           <Route
+            path="/produccion/reprocesos"
+            element={
+              <RequirePermission code="produccion.ver">
+                <ReworkPage />
+              </RequirePermission>
+            }
+          />
+          <Route
             path="/compras/ordenes"
             element={
               <RequirePermission code="compras.ver">
@@ -176,6 +186,14 @@ function App() {
             element={
               <RequirePermission code="producto_terminado.ver">
                 <AdjustmentPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/producto-terminado/liquidacion"
+            element={
+              <RequirePermission code="producto_terminado.ver">
+                <LiquidationPage />
               </RequirePermission>
             }
           />

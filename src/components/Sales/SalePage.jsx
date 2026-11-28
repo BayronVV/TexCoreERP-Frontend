@@ -9,7 +9,7 @@ import salesStyles from './Sales.module.css'
 import ClientForm from './ClientForm'
 import { downloadInvoicePdf } from './invoiceFile'
 import {
-  cartRows, cartTotals, INVOICE_NOTICE, maxDiscountFor, money, saleBody, saleConfirmation, saleProblems, variantIndex,
+  cartRows, cartTotals, INVOICE_NOTICE, marraIndex, marraKey, maxDiscountFor, money, saleBody, saleConfirmation, saleProblems, variantIndex,
 } from './sales'
 
 /**
@@ -36,9 +36,11 @@ export default function SalePage() {
   const [saving, setSaving] = useState(false)
   const [creatingClient, setCreatingClient] = useState(false)
   const [lastInvoice, setLastInvoice] = useState(null)
+  const [marraStock, setMarraStock] = useState([])
 
   const loadStock = useCallback(() => {
     apiGet('/api/terminado/existencias/').then(setReferences).catch((error) => setLoadError(error.message))
+    apiGet('/api/terminado/liquidacion/existencias/').then(setMarraStock).catch(() => setMarraStock([]))
   }, [])
   const loadClients = useCallback(() => {
     apiGet('/api/ventas/clientes/?activo=true&limit=200').then(setClients).catch((error) => setLoadError(error.message))
@@ -53,7 +55,9 @@ export default function SalePage() {
 
   const client = clients.find((item) => String(item.id) === String(clientId)) ?? null
   const index = useMemo(() => variantIndex(references), [references])
-  const rows = useMemo(() => cartRows({ cart, index, prices, client, meta }), [cart, index, prices, client, meta])
+  const marras = useMemo(() => marraIndex(marraStock), [marraStock])
+  const rows = useMemo(() => cartRows({ cart, index, prices, client, meta, marras }), [cart, index, prices, client, meta, marras])
+  const referenceMarras = marraStock.filter((row) => !referenceId || String(row.referencia) === String(referenceId))
   const totals = cartTotals(rows)
   const problems = saleProblems({ client, rows })
   const reference = references.find((item) => String(item.referencia) === String(referenceId))
@@ -179,6 +183,33 @@ export default function SalePage() {
               </table>
             </div>
           )}
+          {referenceMarras.length > 0 && (
+            <details className={salesStyles.hint}>
+              <summary>Marras en liquidación {reference ? `de ${reference.codigo}` : ''} (venta de remate)</summary>
+              <p>Se venden al precio de remate (costo de fábrica de la marra) y salen del inventario de liquidación, no del vendible.</p>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead><tr><th>Marra</th><th className={styles.num}>Hay</th><th className={styles.num}>Remate c/u</th><th className={styles.num}>Cantidad</th></tr></thead>
+                  <tbody>
+                    {referenceMarras.map((row) => (
+                      <tr key={row.variante}>
+                        <td>{row.referencia_codigo} · {row.talla} · {row.color}</td>
+                        <td className={styles.num}>{row.cantidad}</td>
+                        <td className={styles.num}>{row.precio_remate == null ? 'Sin valorar' : money(row.precio_remate)}</td>
+                        <td className={styles.num}>
+                          <input
+                            className={salesStyles.qtyInput} value={cart[marraKey(row.variante)]?.cantidad ?? ''} inputMode="numeric" placeholder="0"
+                            disabled={row.precio_remate == null} onChange={(event) => setField(marraKey(row.variante), 'cantidad', event.target.value)}
+                            aria-label={`Marras ${row.referencia_codigo} talla ${row.talla} ${row.color}`}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
           {err('lineas')}
         </section>
 
@@ -193,12 +224,12 @@ export default function SalePage() {
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.variante}>
-                      <td>{row.codigo} · {row.talla} · {row.color}</td>
+                    <tr key={row.clave ?? row.variante}>
+                      <td>{row.codigo} · {row.talla} · {row.color}{row.esMarra && <strong> · marra (remate)</strong>}</td>
                       <td className={styles.num}>{row.cantidad ?? row.textoCantidad}</td>
                       <td className={styles.num}>{row.precio == null ? '—' : money(row.precio)}</td>
                       <td className={styles.num}>
-                        <input className={salesStyles.disc} value={cart[row.variante]?.descuento ?? ''} inputMode="numeric" placeholder="0" onChange={(event) => setField(row.variante, 'descuento', event.target.value)} aria-label={`Descuento ${row.codigo} ${row.talla} ${row.color}`} />
+                        <input className={salesStyles.disc} value={cart[row.clave ?? row.variante]?.descuento ?? ''} inputMode="numeric" placeholder="0" onChange={(event) => setField(row.clave ?? row.variante, 'descuento', event.target.value)} aria-label={`Descuento ${row.codigo} ${row.talla} ${row.color}`} />
                       </td>
                       <td className={styles.num}>{row.montos ? money(row.montos.base) : '—'}</td>
                       <td className={styles.num}>{row.montos ? money(row.montos.iva) : '—'}</td>
