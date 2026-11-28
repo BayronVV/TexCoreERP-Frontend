@@ -380,7 +380,58 @@ const ReportsPage = () => {
             {number(kpis.devoluciones_guias)} guía(s) devuelta(s) · Solo informativo
           </span>
         </div>
+
+        {report?.marras && (
+          <div className={reportStyles.kpiCard}>
+            <span className={reportStyles.kpiLabel}>Marras: reproceso y remate</span>
+            <strong className={reportStyles.kpiValue}>{money(report.marras.recuperacion_remate)}</strong>
+            <span className={reportStyles.kpiSub}>
+              Recuperado por remate · Aptas a la primera {report.marras.fpy_pct ?? '—'}% · Reparadas {number(report.marras.reproceso_reparadas)} de {number(report.marras.reproceso_enviadas)}
+            </span>
+          </div>
+        )}
       </section>
+
+      {report?.marras && report.marras.marras > 0 && (
+        <section className={styles.card} aria-label="Marras por lavandería, referencia y defecto">
+          <h2 className={styles.cardTitle}>Marras, reproceso y remate (HU 6.4)</h2>
+          <p className={styles.muted}>
+            {number(report.marras.marras)} marras de {number(report.marras.inspeccionadas)} prendas inspeccionadas · aprovechamiento con reproceso {report.marras.aprovechamiento_pct ?? '—'}%
+            · recuperación del reproceso {report.marras.tasa_recuperacion_pct ?? '—'}% · costo del reproceso {money(report.marras.costo_reproceso)}
+            · {number(report.marras.remate_unidades)} marra(s) rematada(s). Lo recuperado es un ingreso aparte: no baja el costo de las aptas.
+          </p>
+          <div className={reportStyles.kpiGrid}>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>Lavandería</th><th className={styles.numCol}>Marras</th><th className={styles.numCol}>%</th></tr></thead>
+                <tbody>
+                  {report.marras.por_lavanderia.map((row) => (
+                    <tr key={row.nombre}><td>{row.nombre}</td><td className={styles.numCol}>{number(row.marras)}</td><td className={styles.numCol}>{row.porcentaje ?? '—'}%</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>Referencia</th><th className={styles.numCol}>Marras</th></tr></thead>
+                <tbody>
+                  {report.marras.por_referencia.map((row) => <tr key={row.codigo}><td>{row.codigo}</td><td className={styles.numCol}>{number(row.marras)}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>Defecto</th><th>Tipo</th><th className={styles.numCol}>Marras</th></tr></thead>
+                <tbody>
+                  {report.marras.por_defecto.map((row) => (
+                    <tr key={row.defecto}><td>{row.defecto}</td><td>{row.corregible ? 'Corregible' : 'Incorregible'}</td><td className={styles.numCol}>{number(row.marras)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Pestañas de vistas analíticas */}
       <div className={reportStyles.toolbarRow}>

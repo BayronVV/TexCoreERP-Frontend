@@ -49,6 +49,7 @@ export const MODULES = [
       { label: 'Monitor de estado', path: '/produccion/monitor' },
       { label: 'Recursos', path: '/produccion/recursos' },
       { label: 'Liquidación de Órdenes', path: '/produccion/liquidacion' },
+      { label: 'Reproceso de marras', path: '/produccion/reprocesos' },
     ],
   },
   {
@@ -74,6 +75,7 @@ export const MODULES = [
       { label: 'Ingreso', path: '/producto-terminado/ingreso' },
       { label: 'Existencias', path: '/producto-terminado/existencias' },
       { label: 'Ajuste manual', path: '/producto-terminado/ajuste' },
+      { label: 'Liquidación de marras', path: '/producto-terminado/liquidacion' },
       { label: 'Movimientos', path: '/producto-terminado/movimientos' },
     ],
   },

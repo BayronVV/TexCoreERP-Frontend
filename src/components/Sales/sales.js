@@ -45,15 +45,31 @@ export function variantIndex(references) {
   return index
 }
 
+/** Marras en liquidación (HU 6.4) por variante, desde `GET /api/terminado/liquidacion/existencias/`. */
+export function marraIndex(stock) {
+  return Object.fromEntries((stock ?? []).map((row) => [row.variante, {
+    id: row.variante, referencia: row.referencia, codigo: row.referencia_codigo, nombre: row.referencia_nombre, talla: row.talla, color: row.color,
+    disponible: row.cantidad, precioRemate: row.precio_remate,
+  }]))
+}
+
+/** Clave del carrito de una marra de remate: `m:<idVariante>` (la misma talla puede ir como primera y como marra). */
+export const marraKey = (variantId) => `m:${variantId}`
+
 const rowName = (info) => `${info.codigo} ${info.talla} ${info.color}`
 
 /**
  * Las líneas del carrito (`cart` es `{ idVariante: { cantidad, descuento } }` con textos) ya calculadas. Cada una trae sus
  * `problemas`: cantidad mal escrita, más de lo que hay, sin precio, descuento fuera del tope o precio bajo el costo de fábrica.
  */
-export function cartRows({ cart, index, prices, client, meta }) {
+export function cartRows({ cart, index, prices, client, meta, marras }) {
   const rows = []
   for (const [id, entry] of Object.entries(cart ?? {})) {
+    if (id.startsWith('m:')) {
+      const row = remateRow(id, entry, marras?.[id.slice(2)], client, meta)
+      if (row) rows.push(row)
+      continue
+    }
     const info = index?.[id]
     const text = String(entry?.cantidad ?? '').trim()
     if (!info || text === '' || text === '0') continue
@@ -78,7 +94,31 @@ export function cartRows({ cart, index, prices, client, meta }) {
       costo: price?.costo_fabrica ?? null, montos: valid ? lineAmounts(unit, quantity, discount, meta?.iva_tarifa ?? 19) : null, problemas: problems,
     })
   }
-  return rows.sort((a, b) => a.referencia - b.referencia || a.id - b.id)
+  return rows.sort((a, b) => a.referencia - b.referencia || a.id - b.id || Number(Boolean(a.esMarra)) - Number(Boolean(b.esMarra)))
+}
+
+/** Una línea de remate (HU 6.4): precio = precio de remate de la marra, sin piso de costo (vale 0 en libros); el tope de descuento sí aplica. */
+function remateRow(key, entry, info, client, meta) {
+  const text = String(entry?.cantidad ?? '').trim()
+  if (!info || text === '' || text === '0') return null
+  const quantity = isWhole(text, 1) ? Number(text) : null
+  const discountText = String(entry?.descuento ?? '').trim()
+  const discount = discountText === '' ? 0 : isWhole(discountText, 0) && Number(discountText) <= 100 ? Number(discountText) : null
+  const name = `${rowName(info)} (marra)`
+  const problems = []
+  if (quantity === null) problems.push(`${name}: la cantidad debe ser un entero mayor que cero.`)
+  else if (quantity > info.disponible) problems.push(`${name}: hay ${info.disponible} y pides ${quantity}.`)
+  if (discount === null) problems.push(`${name}: el descuento debe ser un entero entre 0 y 100.`)
+  if (info.precioRemate == null) problems.push(`${name}: no tiene precio de remate (su valoración quedó incompleta).`)
+  if (client && discount !== null && discount > maxDiscountFor(client.tipo, meta)) {
+    problems.push(`${name}: el descuento máximo para este cliente es ${maxDiscountFor(client.tipo, meta)} %.`)
+  }
+  const unit = info.precioRemate
+  const valid = quantity !== null && discount !== null && unit != null
+  return {
+    ...info, variante: info.id, clave: key, esMarra: true, cantidad: quantity, textoCantidad: text, descuento: discount, textoDescuento: discountText,
+    precio: unit, costo: 0, montos: valid ? lineAmounts(unit, quantity, discount, meta?.iva_tarifa ?? 19) : null, problemas: problems,
+  }
 }
 
 /** Totales de la factura: la suma de sus líneas (las que no se pueden calcular no cuentan). */
@@ -106,7 +146,7 @@ export function saleBody({ client, rows, transportadora, numeroGuia, observacion
   return {
     cliente: client.id,
     token,
-    lineas: rows.map((row) => ({ variante: row.variante, cantidad: row.cantidad, descuento_pct: row.descuento })),
+    lineas: rows.map((row) => ({ variante: row.variante, cantidad: row.cantidad, descuento_pct: row.descuento, ...(row.esMarra ? { es_marra: true } : {}) })),
     transportadora: transportadora ?? '',
     numero_guia: (numeroGuia ?? '').trim(),
     observaciones: (observaciones ?? '').trim(),
@@ -115,7 +155,7 @@ export function saleBody({ client, rows, transportadora, numeroGuia, observacion
 
 /** Texto de la confirmación previa: no se puede editar y descuenta el inventario. */
 export function saleConfirmation(rows, totals, client) {
-  const detail = rows.map((row) => `${row.codigo} ${row.talla} · ${row.color}: ${row.cantidad} × ${money(row.precio)}${row.descuento ? ` (−${row.descuento} %)` : ''}`).join('\n')
+  const detail = rows.map((row) => `${row.codigo} ${row.talla} · ${row.color}${row.esMarra ? ' (marra)' : ''}: ${row.cantidad} × ${money(row.precio)}${row.descuento ? ` (−${row.descuento} %)` : ''}`).join('\n')
   return `Vas a facturar a ${client.nombre}:\n\n${detail}\n\nTotal a pagar contraentrega: ${money(totals.total)} (IVA incluido). ` +
     'Se descuenta el inventario y la factura no se puede editar: si hay un error se anula. ¿Facturar?'
 }

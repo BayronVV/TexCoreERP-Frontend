@@ -323,6 +323,14 @@ function LotTrace({ data }) {
                 ['Marras', formatUnits(calidad.inspeccion.marras)],
               ]} />
               <Table head={['Defecto', 'Prendas']} rows={calidad.inspeccion.defectos.map((d) => [d.defecto, formatUnits(d.cantidad)])} empty="Sin marras." />
+              <Facts items={[
+                ['Costo por apta', calidad.inspeccion.costo_apta == null ? 'Costo incompleto' : formatMoney(calidad.inspeccion.costo_apta)],
+                ['Remate de las marras', formatMoney(calidad.inspeccion.valor_remate_total)],
+                ['Marras a liquidación', calidad.inspeccion.liquidacion ? `${calidad.inspeccion.liquidacion.codigo} · ${formatUnits(calidad.inspeccion.liquidacion.marras)}` : (calidad.inspeccion.marras ? 'Pendiente' : '—')],
+                ['Reproceso', calidad.inspeccion.reprocesos?.length
+                  ? calidad.inspeccion.reprocesos.map((r) => (r.estado === 'CERRADA' ? `${r.codigo}: ${r.reparadas} reparadas, ${r.no_reparadas} definitivas` : `${r.codigo}: ${r.enviadas} en reproceso`)).join(' · ')
+                  : '—'],
+              ]} />
             </>
           ) : <p className={inv.muted}>El lote todavía no se ha inspeccionado.</p>)}
         </Step>

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet } from '../../api/client'
+import { apiGet, apiRequest } from '../../api/client'
 import { useAuth } from '../../auth/session'
 import ListPager from '../ui/ListPager'
 import Modal from '../ui/Modal'
 import { usePersistedFilters } from '../ui/usePersistedFilters'
-import { formatDate } from '../Inventory/labels'
+import { fieldErrors, formatDate } from '../Inventory/labels'
+import { money } from '../Sales/sales'
+import { useToast } from '../ui/toastContext'
 import styles from '../Inventory/Inventory.module.css'
 import qualityStyles from './Quality.module.css'
 import InspectionForm from './InspectionForm'
@@ -12,10 +14,72 @@ import { flawedPercent } from './quality'
 import TraceLink from '../Traceability/TraceLink'
 
 /**
- * Detalle de una inspección registrada: resumen y marras por defecto (solo lectura: no se edita ni se borra).
- * @param {{inspection: object, onClose: function()}} props
+ * Valoración de la inspección (HU 6.4): costo de fábrica por prenda, costo por apta y precio de remate de las marras.
+ * Con costo incompleto muestra el aviso y no inventa valores.
+ * @param {{inspection: object}} props
  */
-function InspectionDetail({ inspection, onClose }) {
+function Valuation({ inspection }) {
+  if (!inspection.costo_completo && inspection.costo_fabrica_unitario == null) {
+    return <p className={qualityStyles.note}>Costo incompleto: {inspection.advertencias || 'falta la liquidación de la orden.'} No se valoraron las prendas.</p>
+  }
+  return (
+    <dl className={qualityStyles.lotInfo}>
+      <div><dt>Costo de fábrica por prenda</dt><dd>{money(inspection.costo_fabrica_unitario)}</dd></div>
+      <div><dt>Costo por apta</dt><dd>{inspection.costo_apta == null ? '—' : money(inspection.costo_apta)}</dd></div>
+      <div><dt>Precio de remate por marra</dt><dd>{money(inspection.costo_fabrica_unitario)} · valor en libros $0</dd></div>
+      <div><dt>Remate de las marras</dt><dd>{money(inspection.valor_remate_total)}</dd></div>
+      {inspection.advertencias && <div><dt>Aviso</dt><dd>{inspection.advertencias}</dd></div>}
+    </dl>
+  )
+}
+
+/**
+ * Anula una inspección mal digitada para volver a registrarla (HU 6.4): pide el motivo y solo se ofrece si no tiene consumo
+ * posterior (ingreso, liquidación ni reproceso). Usa `POST /api/calidad/inspecciones/<id>/anular/`.
+ * @param {{inspection: object, onAnnulled: function()}} props
+ */
+function AnnulForm({ inspection, onAnnulled }) {
+  const notify = useToast()
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const reason = motivo.trim()
+  const submit = async (event) => {
+    event.preventDefault()
+    if (reason.length < 10) return setError('Escribe el motivo (mínimo 10 caracteres).')
+    if (!window.confirm(`Vas a anular la inspección ${inspection.codigo}. El lote ${inspection.lote_codigo} vuelve a quedar por inspeccionar.`)) return
+    setSaving(true)
+    try {
+      await apiRequest(`/api/calidad/inspecciones/${inspection.id}/anular/`, { method: 'POST', body: { motivo: reason } })
+      notify(`Inspección ${inspection.codigo} anulada: vuelve a registrarla.`)
+      onAnnulled()
+    } catch (problem) {
+      setError(Object.values(fieldErrors(problem))[0] ?? problem.message)
+      setSaving(false)
+    }
+  }
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <p className={styles.subhead}>¿Se digitó mal? Anúlala y regístrala de nuevo</p>
+      <label className={styles.field}>
+        Motivo de la anulación
+        <input value={motivo} onChange={(event) => setMotivo(event.target.value)} maxLength={255} placeholder="Ej. Se digitaron mal las aptas" />
+      </label>
+      {error && <p className={styles.formError}>{error}</p>}
+      <div className={styles.actions}>
+        <button type="submit" className={styles.dangerBtn} disabled={saving || reason.length < 10}>
+          {saving ? 'Anulando…' : 'Anular inspección'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * Detalle de una inspección registrada: resumen, valoración y marras por defecto. No se edita: si se digitó mal, se anula con motivo.
+ * @param {{inspection: object, onClose: function(), canManage: boolean, onAnnulled: function()}} props
+ */
+function InspectionDetail({ inspection, onClose, canManage, onAnnulled }) {
   return (
     <Modal title={`Inspección ${inspection.codigo}`} onClose={onClose} wide>
       <dl className={qualityStyles.lotInfo}>
@@ -28,6 +92,8 @@ function InspectionDetail({ inspection, onClose }) {
         <div><dt>Aptas</dt><dd>{inspection.aptas}</dd></div>
         <div><dt>Marras</dt><dd>{inspection.marras} ({flawedPercent(inspection.marras, inspection.cantidad_recibida)})</dd></div>
       </dl>
+      <p className={styles.subhead}>Valoración</p>
+      <Valuation inspection={inspection} />
       {inspection.detalle.length === 0 ? (
         <p className={styles.empty}>Sin marras: todas las prendas fueron aptas.</p>
       ) : (
@@ -48,6 +114,7 @@ function InspectionDetail({ inspection, onClose }) {
         </div>
       )}
       {inspection.observaciones && <p className={qualityStyles.note}>Observaciones: {inspection.observaciones}</p>}
+      {canManage && inspection.anulable && <AnnulForm inspection={inspection} onAnnulled={onAnnulled} />}
     </Modal>
   )
 }
@@ -195,7 +262,8 @@ export default function InspectionsPage() {
               <thead>
                 <tr>
                   <th>Inspección</th><th>Lote</th><th>Referencia</th><th>Fecha</th><th className={styles.num}>Recibidas</th>
-                  <th className={styles.num}>Aptas</th><th className={styles.num}>Marras</th><th className={styles.num}>% marras</th><th>Inspector</th><th />
+                  <th className={styles.num}>Aptas</th><th className={styles.num}>Marras</th><th className={styles.num}>% marras</th>
+                  <th className={styles.num}>Costo por apta</th><th>Inspector</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -209,6 +277,7 @@ export default function InspectionsPage() {
                     <td className={styles.num}>{item.aptas}</td>
                     <td className={styles.num}>{item.marras}</td>
                     <td className={styles.num}>{flawedPercent(item.marras, item.cantidad_recibida)}</td>
+                    <td className={styles.num}>{item.costo_apta == null ? <span className={styles.muted} title={item.advertencias}>Incompleto</span> : money(item.costo_apta)}</td>
                     <td>{item.inspector_nombre || '—'}</td>
                     <td><button type="button" className={styles.linkBtn} onClick={() => setViewing(item)}>Ver</button></td>
                   </tr>
@@ -236,7 +305,12 @@ export default function InspectionsPage() {
           onSaved={() => { setInspecting(null); loadPending(); loadHistory() }}
         />
       )}
-      {viewing && <InspectionDetail inspection={viewing} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <InspectionDetail
+          inspection={viewing} canManage={canManage} onClose={() => setViewing(null)}
+          onAnnulled={() => { setViewing(null); loadPending(); loadHistory() }}
+        />
+      )}
     </div>
   )
 }

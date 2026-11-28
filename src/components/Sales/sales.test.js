@@ -255,3 +255,16 @@ test('TE-174: PricesPage oculta costo calculado y acciones al Vendedor y usa end
   assert.match(src, /\/aplicar-costo\//)
   assert.match(src, /\/historial\//)
 })
+
+test('una marra de remate va a su precio, sin piso de costo, y se manda con es_marra', async () => {
+  const { cartRows, marraIndex, marraKey, saleBody } = await import('./sales.js')
+  const marras = marraIndex([{ variante: 7, referencia: 1, referencia_codigo: 'REF-1', referencia_nombre: 'Jean', talla: '30', color: 'Azul', cantidad: 2, precio_remate: 30000 }])
+  const meta = { iva_tarifa: 19, tipos_cliente: [{ codigo: 'DETAL', lista_precios: 'detal', descuento_maximo: 10 }] }
+  const client = { id: 3, tipo: 'DETAL' }
+  const rows = cartRows({ cart: { [marraKey(7)]: { cantidad: '2' } }, index: {}, prices: {}, client, meta, marras })
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].precio, 30000)
+  assert.deepEqual(rows[0].problemas, [])
+  assert.equal(cartRows({ cart: { [marraKey(7)]: { cantidad: '3' } }, index: {}, prices: {}, client, meta, marras })[0].problemas.length, 1)
+  assert.deepEqual(saleBody({ client, rows, token: 't' }).lineas, [{ variante: 7, cantidad: 2, descuento_pct: 0, es_marra: true }])
+})
