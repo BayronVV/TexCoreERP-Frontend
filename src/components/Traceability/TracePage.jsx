@@ -213,7 +213,7 @@ function LotTrace({ data }) {
       <section className={inv.card}>
         <Facts items={[
           ['Lote', data.codigo],
-          ['Referencia', `${data.referencia_codigo} · ${data.referencia_nombre}`],
+          data.referencia_codigo && ['Referencia', `${data.referencia_codigo} · ${data.referencia_nombre}`],
           orden.acceso && ['Estado del lote', orden.estado_lote_nombre],
           orden.acceso && ['Prendas del lote', formatUnits(orden.cantidad_lote)],
         ]} />
